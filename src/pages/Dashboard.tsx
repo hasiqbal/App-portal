@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import Sidebar from '#/components/layout/Sidebar';
-import { fetchMasjidboxPrayerTimesToday, fetchPrayerTimes, fetchAdhkar, fetchAnnouncements, fetchAdhkarGroups } from '#/lib/api';
+import { fetchPrayerTimes, fetchAdhkar, fetchAnnouncements, fetchAdhkarGroups } from '#/lib/api';
 import {
   CalendarDays, BookOpen, Bell, Clock, ChevronRight,
   Star, BellRing, Sunrise, Sunset, Moon, ChevronDown,
@@ -543,19 +543,7 @@ const Dashboard = () => {
       });
   }, []);
 
-  const {
-    data: livePrayerDay,
-    isLoading: isPrayerTimesLoading,
-    isError: isPrayerTimesError,
-    error: prayerTimesError,
-  } = useQuery({
-    queryKey: ['masjidbox-prayer-times-today'],
-    queryFn: fetchMasjidboxPrayerTimesToday,
-    staleTime: 60_000,
-    refetchInterval: 300_000,
-  });
-
-  const prayerDate = livePrayerDay ? new Date(`${livePrayerDay.date}T12:00:00`) : now;
+  const prayerDate = now;
   const year = prayerDate.getFullYear();
   const month = prayerDate.getMonth() + 1;
   const day = prayerDate.getDate();
@@ -587,6 +575,18 @@ const Dashboard = () => {
       return months.flat();
     },
     staleTime: 300_000,
+  });
+
+  const {
+    data: todayPrayerTimes = [],
+    isLoading: isPrayerTimesLoading,
+    isError: isPrayerTimesError,
+    error: prayerTimesError,
+  } = useQuery({
+    queryKey: ['prayer-times-today', year, month],
+    queryFn: () => fetchPrayerTimes(month),
+    staleTime: 0,
+    refetchInterval: 3_000,
   });
 
   const { data: eidPrayers = [] } = useQuery({
@@ -628,25 +628,7 @@ const Dashboard = () => {
     staleTime: 300_000,
   });
 
-  const livePrayers = livePrayerDay?.prayers;
-  const zuhr = livePrayers?.zuhr ?? livePrayers?.dhuhr;
-  const todayRow = livePrayerDay ? {
-    fajr: livePrayers?.fajr?.athan ?? null,
-    fajr_jamat: livePrayers?.fajr?.iqamah ?? null,
-    sunrise: livePrayers?.sunrise?.athan ?? null,
-    ishraq: null,
-    zawaal: null,
-    zuhr: zuhr?.athan ?? null,
-    zuhr_jamat: zuhr?.iqamah ?? null,
-    asr: livePrayers?.asr?.athan ?? null,
-    asr_jamat: livePrayers?.asr?.iqamah ?? null,
-    maghrib: livePrayers?.maghrib?.athan ?? null,
-    maghrib_jamat: livePrayers?.maghrib?.iqamah ?? null,
-    isha: livePrayers?.isha?.athan ?? null,
-    isha_jamat: livePrayers?.isha?.iqamah ?? null,
-    jumu_ah_1: livePrayerDay.jumuahTimes[0]?.iqamah ?? livePrayerDay.jumuahTimes[0]?.athan ?? null,
-    jumu_ah_2: livePrayerDay.jumuahTimes[1]?.iqamah ?? livePrayerDay.jumuahTimes[1]?.athan ?? null,
-  } : undefined;
+  const todayRow = todayPrayerTimes.find((row) => row.day === day);
   const prayerDateLabel = `${dayName}, ${MONTHS_FULL[month - 1]} ${day}, ${year}`;
   const activeAnnouncements = announcements.filter((a) => a.is_active);
   const activeAdhkar = adhkar.filter((a) => a.is_active);
@@ -664,6 +646,7 @@ const Dashboard = () => {
   const prayerRows: PrayerRow[] = [
     { label: 'Fajr',    start: todayRow?.fajr    ?? null, jamat: todayRow?.fajr_jamat,    color: '#2563eb', showJamat: true,  emoji: '🌙' },
     { label: 'Sunrise', start: todayRow?.sunrise ?? null, jamat: null,                     color: '#dc8a10', showJamat: false, emoji: '🌅' },
+    { label: 'Duha',    start: todayRow?.duha    ?? null, jamat: null,                     color: '#ca8a04', showJamat: false, emoji: '☀️' },
     { label: 'Ishrāq',  start: todayRow?.ishraq  ?? null, jamat: null,                     color: '#0891b2', showJamat: false, emoji: '🌤️' },
     { label: 'Zawāal',  start: todayRow?.zawaal  ?? null, jamat: null,                     color: '#7c3aed', showJamat: false, emoji: '☀️' },
     { label: 'Zuhr',    start: todayRow?.zuhr     ?? null, jamat: todayRow?.zuhr_jamat,    color: '#b45309', showJamat: true,  emoji: '☀️' },
@@ -776,7 +759,7 @@ const Dashboard = () => {
                 </h2>
               </div>
               <div className="flex-1 h-px bg-[hsl(140_20%_88%)]" />
-              <span className="text-[10px] font-semibold text-[hsl(142_60%_35%)]">Live via Masjidbox</span>
+              <span className="text-[10px] font-semibold text-[hsl(142_60%_35%)]">From portal timetable</span>
               <Link to="/prayer-times" className="text-xs font-medium text-[hsl(142_60%_35%)] hover:underline flex items-center gap-1">
                 Manage schedule <ChevronRight size={11} />
               </Link>
@@ -784,11 +767,11 @@ const Dashboard = () => {
 
             {isPrayerTimesError ? (
               <div className="bg-white border border-red-200 rounded-xl px-5 py-6 text-sm text-red-700 text-center">
-                Live prayer times are unavailable: {prayerTimesError instanceof Error ? prayerTimesError.message : 'Please check the Masjidbox connection.'}
+                Portal prayer times are unavailable: {prayerTimesError instanceof Error ? prayerTimesError.message : 'Please check the prayer-times database connection.'}
               </div>
             ) : isPrayerTimesLoading ? (
               <div className="bg-white border border-[hsl(140_20%_88%)] rounded-xl px-5 py-6 text-sm text-muted-foreground text-center">
-                Loading live prayer times…
+                Loading portal prayer times…
               </div>
             ) : todayRow ? (
               <div className="space-y-1.5 sm:space-y-2">

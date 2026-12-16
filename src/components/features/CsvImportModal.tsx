@@ -10,7 +10,7 @@ import { Upload, AlertCircle, CheckCircle2, Loader2, Download, AlertTriangle, Ar
 
 // ─── CSV columns — matching user's CSV column order ───────────────────────────
 const CSV_COLUMNS: (keyof PrayerTimeUpdate)[] = [
-  'fajr', 'sunrise', 'ishraq', 'zawaal', 'zuhr', 'asr',
+  'fajr', 'sunrise', 'duha', 'ishraq', 'zawaal', 'zuhr', 'asr',
   'maghrib', 'isha', 'fajr_jamat', 'zuhr_jamat', 'asr_jamat',
   'maghrib_jamat', 'isha_jamat',
 ];
@@ -39,6 +39,7 @@ function normaliseHeader(raw: string): keyof PrayerTimeUpdate | 'date' | 'month'
     fajr_jamat: 'fajr_jamat', fajr_jamaat: 'fajr_jamat', fajr_jama: 'fajr_jamat',
     fajrjamat: 'fajr_jamat', fajr_jam: 'fajr_jamat',
     sunrize: 'sunrise', sun_rise: 'sunrise',
+    duhaa: 'duha',
     ishrak: 'ishraq',
     zawal: 'zawaal', zawwaal: 'zawaal',
     dhuhr: 'zuhr', dhur: 'zuhr', zuhur: 'zuhr',
@@ -213,7 +214,7 @@ function parseCsv(text: string, scopeHint: 'year' | 'month', fixedMonth: number)
       rows: [], unknownColumns: [], isYearScope: scopeHint === 'year', headerless: false,
       parseErrors: [
         'Could not detect a header row or date values in the pasted data. ' +
-        'Either include a header row (DATE, FAJR, SUNRISE…) or start with date values like "01-Jan" or "01-Feb".',
+        'Either include a header row (DATE, FAJR, SUNRISE, DUHA…) or start with date values like "01-Jan" or "01-Feb".',
       ],
       validationIssues: [],
     };
@@ -229,7 +230,7 @@ function parseCsv(text: string, scopeHint: 'year' | 'month', fixedMonth: number)
   );
   const validationIssues: ValidationIssue[] = [];
   if (recognisedTimeCols.length === 0) {
-    validationIssues.push({ type: 'error', message: 'No recognised prayer time columns found. Check your column names match: fajr, sunrise, zuhr, asr, maghrib, isha.' });
+    validationIssues.push({ type: 'error', message: 'No recognised prayer time columns found. Check your column names match: fajr, sunrise, duha, zuhr, asr, maghrib, isha.' });
     return { rows: [], unknownColumns, parseErrors: [], validationIssues, isYearScope, headerless: isHeaderless };
   }
 
@@ -600,7 +601,7 @@ const CsvImportModal = ({ open, onClose, month, monthName, year, onImported, pre
             <Upload size={28} className="text-[hsl(142_50%_70%)]" />
             <div className="text-center">
               <p className="text-sm font-medium">Drop CSV file here or tap to browse</p>
-              <p className="text-xs text-muted-foreground mt-1">DATE · FAJR · SUNRISE · ZUHR · ASR · MAGHRIB · ISHA · Jamat times…</p>
+              <p className="text-xs text-muted-foreground mt-1">DATE · FAJR · SUNRISE · DUHA · ZUHR · ASR · MAGHRIB · ISHA · Jamat times…</p>
             </div>
             <input ref={fileRef} type="file" accept=".csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); }} />
           </div>

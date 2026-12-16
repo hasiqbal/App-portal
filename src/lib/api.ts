@@ -456,6 +456,18 @@ export async function fetchMasjidboxPrayerTimesYear(year: number): Promise<Masji
   return data;
 }
 
+const ISHRAQ_AFTER_SUNRISE_MINUTES = 20;
+const ZAWAAL_BEFORE_ZUHR_MINUTES = 15;
+const DUHA_AFTER_SUNRISE_MINUTES = 55;
+
+function adjustPrayerClock(value: string | null | undefined, offsetMinutes: number): string | null {
+  const match = value?.match(/^([01]\d|2[0-3]):([0-5]\d)$/);
+  if (!match) return null;
+
+  const totalMinutes = (Number(match[1]) * 60 + Number(match[2]) + offsetMinutes + 1440) % 1440;
+  return `${String(Math.floor(totalMinutes / 60)).padStart(2, '0')}:${String(totalMinutes % 60).padStart(2, '0')}`;
+}
+
 export async function syncMasjidboxPrayerTimesYear(
   year: number,
   schedule: MasjidboxPrayerTimesYear,
@@ -474,6 +486,14 @@ export async function syncMasjidboxPrayerTimesYear(
       fajr: prayers.fajr?.athan ?? row.fajr,
       fajr_jamat: prayers.fajr?.iqamah ?? row.fajr_jamat,
       sunrise: prayers.sunrise?.athan ?? row.sunrise,
+      duha: adjustPrayerClock(prayers.sunrise?.athan, DUHA_AFTER_SUNRISE_MINUTES) ?? row.duha,
+      ishraq: prayers.ishraq?.athan
+        ?? adjustPrayerClock(prayers.sunrise?.athan, ISHRAQ_AFTER_SUNRISE_MINUTES)
+        ?? row.ishraq,
+      zawaal: prayers.zawaal?.athan
+        ?? prayers.zawal?.athan
+        ?? adjustPrayerClock(zuhr?.athan, -ZAWAAL_BEFORE_ZUHR_MINUTES)
+        ?? row.zawaal,
       zuhr: zuhr?.athan ?? row.zuhr,
       zuhr_jamat: zuhr?.iqamah ?? row.zuhr_jamat,
       asr: prayers.asr?.athan ?? row.asr,

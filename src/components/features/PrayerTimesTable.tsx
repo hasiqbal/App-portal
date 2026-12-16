@@ -215,6 +215,7 @@ const HijriCell = ({ hijriEntry, previewDate }: {
 const PRAYERS = [
   { key: 'fajr',    label: 'Fajr',     startKey: 'fajr',      jamatKey: 'fajr_jamat',    subLabel: '(start / jamaat)' },
   { key: 'sunrise', label: 'Sunrise',  startKey: 'sunrise',   jamatKey: null,            subLabel: null },
+  { key: 'duha',    label: 'Duha',     startKey: 'duha',      jamatKey: null,            subLabel: null },
   { key: 'ishraq',  label: 'Ishraq',   startKey: 'ishraq',    jamatKey: null,            subLabel: null },
   { key: 'zawaal',  label: 'Zawaal',   startKey: 'zawaal',    jamatKey: null,            subLabel: null },
   { key: 'zuhr',    label: 'Zuhr',     startKey: 'zuhr',      jamatKey: 'zuhr_jamat',    subLabel: '(start / jamaat)' },
@@ -227,6 +228,7 @@ const PRAYERS = [
 const EXPANDED_PRAYERS = [
   { key: 'fajr_jamat',    label: 'Fajr Jamaat' },
   { key: 'sunrise',       label: 'Sunrise' },
+  { key: 'duha',          label: 'Duha' },
   { key: 'ishraq',        label: 'Ishraq' },
   { key: 'zawaal',        label: 'Zawaal' },
   { key: 'zuhr',          label: 'Zuhr' },
@@ -325,9 +327,10 @@ const MobileRow = ({
         </span>
 
         {/* 5 main prayer times */}
-        <div className="basis-full order-last mt-1 grid grid-cols-5 gap-x-1 gap-y-1 min-w-0">
+        <div className="basis-full order-last mt-1 grid grid-cols-6 gap-x-1 gap-y-1 min-w-0">
           {[
             { label: 'Fajr', value: row.fajr, jamat: row.fajr_jamat },
+            { label: 'Duha', value: row.duha, jamat: null },
             { label: 'Zuhr', value: row.zuhr, jamat: row.zuhr_jamat },
             { label: 'Asr', value: row.asr, jamat: row.asr_jamat },
             { label: 'Maghrib', value: row.maghrib, jamat: row.maghrib_jamat },

@@ -45,6 +45,7 @@ const TABLES: TableDef[] = [
       { name: 'fajr', type: 'time', notes: '' },
       { name: 'fajr_jamat', type: 'time', notes: 'Nullable' },
       { name: 'sunrise', type: 'time', notes: '' },
+      { name: 'duha', type: 'time', notes: 'Nullable; 55 minutes after sunrise' },
       { name: 'ishraq', type: 'time', notes: 'Nullable' },
       { name: 'zawaal', type: 'time', notes: 'Nullable' },
       { name: 'zuhr', type: 'time', notes: '' },

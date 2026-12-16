@@ -84,6 +84,7 @@ const FIELDS: { key: keyof PrayerTimeUpdate; label: string; group: string }[] = 
   { key: 'fajr',          label: 'Fajr',          group: 'start' },
   { key: 'fajr_jamat',    label: 'Fajr Jamaat',    group: 'jamat' },
   { key: 'sunrise',       label: 'Sunrise',        group: 'start' },
+  { key: 'duha',          label: 'Duha',           group: 'start' },
   { key: 'ishraq',        label: 'Ishraq',         group: 'start' },
   { key: 'zawaal',        label: 'Zawaal',         group: 'start' },
   { key: 'zuhr',          label: 'Zuhr',           group: 'start' },
