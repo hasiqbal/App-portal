@@ -68,8 +68,8 @@ export interface PrayerTime {
   fajr: string | null;
   fajr_jamat: string | null;
   sunrise: string;
-  duha: string | null;
   ishraq: string | null;
+  duha: string | null;
   zawaal: string | null;
   zuhr: string;
   zuhr_jamat: string | null;

@@ -646,8 +646,8 @@ const Dashboard = () => {
   const prayerRows: PrayerRow[] = [
     { label: 'Fajr',    start: todayRow?.fajr    ?? null, jamat: todayRow?.fajr_jamat,    color: '#2563eb', showJamat: true,  emoji: '🌙' },
     { label: 'Sunrise', start: todayRow?.sunrise ?? null, jamat: null,                     color: '#dc8a10', showJamat: false, emoji: '🌅' },
-    { label: 'Duha',    start: todayRow?.duha    ?? null, jamat: null,                     color: '#ca8a04', showJamat: false, emoji: '☀️' },
     { label: 'Ishrāq',  start: todayRow?.ishraq  ?? null, jamat: null,                     color: '#0891b2', showJamat: false, emoji: '🌤️' },
+    { label: 'Duha',    start: todayRow?.duha    ?? null, jamat: null,                     color: '#ca8a04', showJamat: false, emoji: '☀️' },
     { label: 'Zawāal',  start: todayRow?.zawaal  ?? null, jamat: null,                     color: '#7c3aed', showJamat: false, emoji: '☀️' },
     { label: 'Zuhr',    start: todayRow?.zuhr     ?? null, jamat: todayRow?.zuhr_jamat,    color: '#b45309', showJamat: true,  emoji: '☀️' },
     { label: 'Asr',     start: todayRow?.asr      ?? null, jamat: todayRow?.asr_jamat,     color: '#15803d', showJamat: true,  emoji: '🌤️' },

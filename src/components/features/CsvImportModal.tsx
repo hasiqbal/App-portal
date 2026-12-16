@@ -10,7 +10,7 @@ import { Upload, AlertCircle, CheckCircle2, Loader2, Download, AlertTriangle, Ar
 
 // ─── CSV columns — matching user's CSV column order ───────────────────────────
 const CSV_COLUMNS: (keyof PrayerTimeUpdate)[] = [
-  'fajr', 'sunrise', 'duha', 'ishraq', 'zawaal', 'zuhr', 'asr',
+  'fajr', 'sunrise', 'ishraq', 'duha', 'zawaal', 'zuhr', 'asr',
   'maghrib', 'isha', 'fajr_jamat', 'zuhr_jamat', 'asr_jamat',
   'maghrib_jamat', 'isha_jamat',
 ];

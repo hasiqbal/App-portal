@@ -1250,8 +1250,8 @@ const BULK_TIME_FIELDS: { key: keyof PrayerTimeUpdate; label: string }[] = [
   { key: 'fajr', label: 'Fajr' },
   { key: 'fajr_jamat', label: 'Fajr Jamaat' },
   { key: 'sunrise', label: 'Sunrise' },
-  { key: 'duha', label: 'Duha' },
   { key: 'ishraq', label: 'Ishraq' },
+  { key: 'duha', label: 'Duha' },
   { key: 'zawaal', label: 'Zawaal' },
   { key: 'zuhr', label: 'Zuhr' },
   { key: 'zuhr_jamat', label: 'Zuhr Jamaat' },
@@ -2177,7 +2177,7 @@ const PrayerTimes = () => {
   });
 
   const editablePrayerKeys = useMemo<(keyof PrayerTimeUpdate)[]>(() => [
-    'fajr', 'fajr_jamat', 'sunrise', 'duha', 'ishraq', 'zawaal',
+    'fajr', 'fajr_jamat', 'sunrise', 'ishraq', 'duha', 'zawaal',
     'zuhr', 'zuhr_jamat', 'asr', 'asr_jamat',
     'maghrib', 'maghrib_jamat', 'isha', 'isha_jamat',
     'jumu_ah_1', 'jumu_ah_2',

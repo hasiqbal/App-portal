@@ -215,8 +215,8 @@ const HijriCell = ({ hijriEntry, previewDate }: {
 const PRAYERS = [
   { key: 'fajr',    label: 'Fajr',     startKey: 'fajr',      jamatKey: 'fajr_jamat',    subLabel: '(start / jamaat)' },
   { key: 'sunrise', label: 'Sunrise',  startKey: 'sunrise',   jamatKey: null,            subLabel: null },
-  { key: 'duha',    label: 'Duha',     startKey: 'duha',      jamatKey: null,            subLabel: null },
   { key: 'ishraq',  label: 'Ishraq',   startKey: 'ishraq',    jamatKey: null,            subLabel: null },
+  { key: 'duha',    label: 'Duha',     startKey: 'duha',      jamatKey: null,            subLabel: null },
   { key: 'zawaal',  label: 'Zawaal',   startKey: 'zawaal',    jamatKey: null,            subLabel: null },
   { key: 'zuhr',    label: 'Zuhr',     startKey: 'zuhr',      jamatKey: 'zuhr_jamat',    subLabel: '(start / jamaat)' },
   { key: 'asr',     label: 'Asr',      startKey: 'asr',       jamatKey: 'asr_jamat',     subLabel: '(start / jamaat)' },
@@ -228,8 +228,8 @@ const PRAYERS = [
 const EXPANDED_PRAYERS = [
   { key: 'fajr_jamat',    label: 'Fajr Jamaat' },
   { key: 'sunrise',       label: 'Sunrise' },
-  { key: 'duha',          label: 'Duha' },
   { key: 'ishraq',        label: 'Ishraq' },
+  { key: 'duha',          label: 'Duha' },
   { key: 'zawaal',        label: 'Zawaal' },
   { key: 'zuhr',          label: 'Zuhr' },
   { key: 'zuhr_jamat',    label: 'Zuhr Jamaat' },
