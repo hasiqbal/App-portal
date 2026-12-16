@@ -417,6 +417,28 @@ function attachAnnouncementMutationDiagnostics(
 
 // ─── Prayer Times ────────────────────────────────────────────────────────────
 
+export interface MasjidboxPrayerTimeValue {
+  athan: string | null;
+  iqamah: string | null;
+}
+
+export interface MasjidboxPrayerTimesToday {
+  date: string;
+  timezone: string | null;
+  prayers: Record<string, MasjidboxPrayerTimeValue>;
+  jumuahTimes: MasjidboxPrayerTimeValue[];
+}
+
+export async function fetchMasjidboxPrayerTimesToday(): Promise<MasjidboxPrayerTimesToday> {
+  const { data, error } = await invokeExternalFunction<MasjidboxPrayerTimesToday>(
+    'masjidbox-prayer-times',
+    {},
+  );
+  if (error) throw new Error(`Failed to fetch live Masjidbox prayer times: ${error}`);
+  if (!data) throw new Error('Masjidbox returned no prayer times.');
+  return data;
+}
+
 export async function fetchPrayerTimes(month?: number): Promise<PrayerTime[]> {
   let query = supabase
     .from('prayer_times')

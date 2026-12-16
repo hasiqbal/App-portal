@@ -17,3 +17,6 @@ verify_jwt = true
 
 [functions.portal-auth]
 verify_jwt = false
+
+[functions.masjidbox-prayer-times]
+verify_jwt = true

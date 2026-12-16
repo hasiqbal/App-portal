@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import Sidebar from '#/components/layout/Sidebar';
-import { fetchPrayerTimes, fetchAdhkar, fetchAnnouncements, fetchAdhkarGroups } from '#/lib/api';
+import { fetchMasjidboxPrayerTimesToday, fetchPrayerTimes, fetchAdhkar, fetchAnnouncements, fetchAdhkarGroups } from '#/lib/api';
 import {
   CalendarDays, BookOpen, Bell, Clock, ChevronRight,
   Star, BellRing, Sunrise, Sunset, Moon, ChevronDown,
@@ -512,11 +512,6 @@ function getFallbackHijriDate(offsetDays = 0): string {
 
 const Dashboard = () => {
   const now = new Date();
-  const year = now.getFullYear();
-  const month = now.getMonth() + 1;
-  const day = now.getDate();
-  const isFriday = now.getDay() === 5;
-  const dayName = DAYS[now.getDay()];
 
   // ── Hijri offset from DB ───────────────────────────────────────────────────
   const [hijriOffset, setHijriOffset] = useState<number>(0);
@@ -548,11 +543,24 @@ const Dashboard = () => {
       });
   }, []);
 
-  const { data: prayerTimes = [] } = useQuery({
-    queryKey: ['prayer_times', month],
-    queryFn: () => fetchPrayerTimes(month),
-    staleTime: 300_000,
+  const {
+    data: livePrayerDay,
+    isLoading: isPrayerTimesLoading,
+    isError: isPrayerTimesError,
+    error: prayerTimesError,
+  } = useQuery({
+    queryKey: ['masjidbox-prayer-times-today'],
+    queryFn: fetchMasjidboxPrayerTimesToday,
+    staleTime: 60_000,
+    refetchInterval: 300_000,
   });
+
+  const prayerDate = livePrayerDay ? new Date(`${livePrayerDay.date}T12:00:00`) : now;
+  const year = prayerDate.getFullYear();
+  const month = prayerDate.getMonth() + 1;
+  const day = prayerDate.getDate();
+  const isFriday = prayerDate.getDay() === 5;
+  const dayName = DAYS[prayerDate.getDay()];
 
   const { data: adhkar = [] } = useQuery({
     queryKey: ['adhkar'],
@@ -620,7 +628,26 @@ const Dashboard = () => {
     staleTime: 300_000,
   });
 
-  const todayRow = prayerTimes.find((r) => r.day === day);
+  const livePrayers = livePrayerDay?.prayers;
+  const zuhr = livePrayers?.zuhr ?? livePrayers?.dhuhr;
+  const todayRow = livePrayerDay ? {
+    fajr: livePrayers?.fajr?.athan ?? null,
+    fajr_jamat: livePrayers?.fajr?.iqamah ?? null,
+    sunrise: livePrayers?.sunrise?.athan ?? null,
+    ishraq: null,
+    zawaal: null,
+    zuhr: zuhr?.athan ?? null,
+    zuhr_jamat: zuhr?.iqamah ?? null,
+    asr: livePrayers?.asr?.athan ?? null,
+    asr_jamat: livePrayers?.asr?.iqamah ?? null,
+    maghrib: livePrayers?.maghrib?.athan ?? null,
+    maghrib_jamat: livePrayers?.maghrib?.iqamah ?? null,
+    isha: livePrayers?.isha?.athan ?? null,
+    isha_jamat: livePrayers?.isha?.iqamah ?? null,
+    jumu_ah_1: livePrayerDay.jumuahTimes[0]?.iqamah ?? livePrayerDay.jumuahTimes[0]?.athan ?? null,
+    jumu_ah_2: livePrayerDay.jumuahTimes[1]?.iqamah ?? livePrayerDay.jumuahTimes[1]?.athan ?? null,
+  } : undefined;
+  const prayerDateLabel = `${dayName}, ${MONTHS_FULL[month - 1]} ${day}, ${year}`;
   const activeAnnouncements = announcements.filter((a) => a.is_active);
   const activeAdhkar = adhkar.filter((a) => a.is_active);
 
@@ -749,16 +776,25 @@ const Dashboard = () => {
                 </h2>
               </div>
               <div className="flex-1 h-px bg-[hsl(140_20%_88%)]" />
+              <span className="text-[10px] font-semibold text-[hsl(142_60%_35%)]">Live via Masjidbox</span>
               <Link to="/prayer-times" className="text-xs font-medium text-[hsl(142_60%_35%)] hover:underline flex items-center gap-1">
-                Edit <ChevronRight size={11} />
+                Manage schedule <ChevronRight size={11} />
               </Link>
             </div>
 
-            {todayRow ? (
+            {isPrayerTimesError ? (
+              <div className="bg-white border border-red-200 rounded-xl px-5 py-6 text-sm text-red-700 text-center">
+                Live prayer times are unavailable: {prayerTimesError instanceof Error ? prayerTimesError.message : 'Please check the Masjidbox connection.'}
+              </div>
+            ) : isPrayerTimesLoading ? (
+              <div className="bg-white border border-[hsl(140_20%_88%)] rounded-xl px-5 py-6 text-sm text-muted-foreground text-center">
+                Loading live prayer times…
+              </div>
+            ) : todayRow ? (
               <div className="space-y-1.5 sm:space-y-2">
                 <TodayPrayerCards
                   rows={prayerRows}
-                  todayDateLabel={`${dayName}, ${MONTHS_FULL[now.getMonth()]} ${now.getDate()}, ${now.getFullYear()}`}
+                  todayDateLabel={prayerDateLabel}
                   todayHijriLabel={hijriDate}
                 />
 

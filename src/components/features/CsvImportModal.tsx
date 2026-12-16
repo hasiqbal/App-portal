@@ -307,22 +307,39 @@ function parseCsv(text: string, scopeHint: 'year' | 'month', fixedMonth: number)
 }
 
 // ─── Template download ────────────────────────────────────────────────────────
-function downloadTemplate(scope: 'year' | 'month', year: number, month: number) {
+async function downloadTemplate(scope: 'year' | 'month', year: number, month: number) {
+  let currentTimes: PrayerTime[];
+  try {
+    currentTimes = await fetchPrayerTimes();
+  } catch (error) {
+    toast.error(`Could not download template with current prayer times: ${error instanceof Error ? error.message : String(error)}`);
+    return;
+  }
+
+  const timesByDate = new Map(currentTimes.map((row) => [`${row.month}-${row.day}`, row] as const));
   const header = ['DATE', ...CSV_COLUMNS].join(',');
   const dataRows: string[] = [];
   const monthAbbrs = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+  const addDay = (m: number, d: number) => {
+    const row = timesByDate.get(`${m}-${d}`);
+    dataRows.push([
+      `${String(d).padStart(2, '0')}-${monthAbbrs[m - 1]}`,
+      ...CSV_COLUMNS.map((column) => row?.[column] ?? ''),
+    ].join(','));
+  };
 
   if (scope === 'year') {
     for (let m = 1; m <= 12; m++) {
       const daysInMonth = new Date(year, m, 0).getDate();
       for (let d = 1; d <= daysInMonth; d++) {
-        dataRows.push([`${String(d).padStart(2,'0')}-${monthAbbrs[m-1]}`, ...CSV_COLUMNS.map(() => '')].join(','));
+        addDay(m, d);
       }
     }
   } else {
     const daysInMonth = new Date(year, month, 0).getDate();
     for (let d = 1; d <= daysInMonth; d++) {
-      dataRows.push([`${String(d).padStart(2,'0')}-${monthAbbrs[month-1]}`, ...CSV_COLUMNS.map(() => '')].join(','));
+      addDay(month, d);
     }
   }
 
