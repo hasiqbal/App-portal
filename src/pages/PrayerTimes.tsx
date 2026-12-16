@@ -11,6 +11,8 @@ import { Label } from '#/components/ui/label';
 import { Button } from '#/components/ui/button';
 import {
   fetchPrayerTimes,
+  fetchMasjidboxPrayerTimesYear,
+  syncMasjidboxPrayerTimesYear,
   bulkUpdatePrayerTimes,
   updatePrayerTime,
 } from '#/lib/api';
@@ -1244,6 +1246,24 @@ const HijriMonthLengthModal = ({
 
 // â”€â”€â”€ Prayer Times page â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
+const BULK_TIME_FIELDS: { key: keyof PrayerTimeUpdate; label: string }[] = [
+  { key: 'fajr', label: 'Fajr' },
+  { key: 'fajr_jamat', label: 'Fajr Jamaat' },
+  { key: 'sunrise', label: 'Sunrise' },
+  { key: 'ishraq', label: 'Ishraq' },
+  { key: 'zawaal', label: 'Zawaal' },
+  { key: 'zuhr', label: 'Zuhr' },
+  { key: 'zuhr_jamat', label: 'Zuhr Jamaat' },
+  { key: 'asr', label: 'Asr' },
+  { key: 'asr_jamat', label: 'Asr Jamaat' },
+  { key: 'maghrib', label: 'Maghrib' },
+  { key: 'maghrib_jamat', label: 'Maghrib Jamaat' },
+  { key: 'isha', label: 'Isha' },
+  { key: 'isha_jamat', label: 'Isha Jamaat' },
+  { key: 'jumu_ah_1', label: "Jumu'ah 1" },
+  { key: 'jumu_ah_2', label: "Jumu'ah 2" },
+];
+
 const PrayerTimes = () => {
   const { user: currentUser } = useAuth();
   const { canEdit, canDelete } = usePermissions();
@@ -1254,6 +1274,19 @@ const PrayerTimes = () => {
   const [editingRow,      setEditingRow]      = useState<PrayerTime | null>(null);
   const [jumuahModal,     setJumuahModal]     = useState(false);
   const [csvModal,        setCsvModal]        = useState(false);
+  const [bulkTimeAdjustmentOpen, setBulkTimeAdjustmentOpen] = useState(false);
+  const [bulkTimeField, setBulkTimeField] = useState<keyof PrayerTimeUpdate>('maghrib_jamat');
+  const [bulkTimeMinutes, setBulkTimeMinutes] = useState('5');
+  const [bulkTimeDirection, setBulkTimeDirection] = useState<1 | -1>(1);
+  const [bulkTimeScope, setBulkTimeScope] = useState<'month' | 'year' | 'all'>('month');
+  const [previewingBulkTimeAdjustment, setPreviewingBulkTimeAdjustment] = useState(false);
+  const [bulkTimePreview, setBulkTimePreview] = useState<{
+    field: keyof PrayerTimeUpdate;
+    delta: number;
+    scope: 'month' | 'year' | 'all';
+    entries: { id: string; month: number; day: number; before: string; after: string }[];
+    skipped: number;
+  } | null>(null);
   const [monthLengthModal, setMonthLengthModal] = useState(false);
   const [hijriOffset,     setHijriOffset]     = useState<number>(initialOffset);
   const [populatingHijri,    setPopulatingHijri]    = useState(false);
@@ -2126,6 +2159,22 @@ const PrayerTimes = () => {
     staleTime: 30_000,
   });
 
+  const isViewingCurrentYear = selectedYear === CURRENT_YEAR;
+  const {
+    data: livePrayerYear,
+    error: livePrayerYearError,
+    isError: isLivePrayerYearError,
+    isLoading: isLivePrayerYearLoading,
+    isFetching: isLivePrayerYearFetching,
+    refetch: refetchLivePrayerYear,
+    dataUpdatedAt: livePrayerYearUpdatedAt,
+  } = useQuery({
+    queryKey: ['masjidbox-prayer-times-year', selectedYear],
+    queryFn: () => fetchMasjidboxPrayerTimesYear(selectedYear),
+    staleTime: 0,
+    refetchInterval: isViewingCurrentYear ? 3_000 : false,
+  });
+
   const editablePrayerKeys = useMemo<(keyof PrayerTimeUpdate)[]>(() => [
     'fajr', 'fajr_jamat', 'sunrise', 'ishraq', 'zawaal',
     'zuhr', 'zuhr_jamat', 'asr', 'asr_jamat',
@@ -2150,6 +2199,39 @@ const PrayerTimes = () => {
       details: params.details ?? null,
     });
   }, [currentUser]);
+
+  const masjidboxSyncInProgress = useRef(false);
+  useEffect(() => {
+    if (!isViewingCurrentYear || !livePrayerYear || !canEdit || masjidboxSyncInProgress.current) return;
+
+    masjidboxSyncInProgress.current = true;
+    void syncMasjidboxPrayerTimesYear(selectedYear, livePrayerYear)
+      .then((updatedRows) => {
+        const updatedByMonth = new Map<number, Map<string, PrayerTime>>();
+        updatedRows.forEach((row) => {
+          const monthRows = updatedByMonth.get(row.month) ?? new Map<string, PrayerTime>();
+          monthRows.set(row.id, row);
+          updatedByMonth.set(row.month, monthRows);
+        });
+        updatedByMonth.forEach((rowsById, month) => {
+          queryClient.setQueryData<PrayerTime[]>(['prayer_times', month], (old) => (
+            old?.map((row) => rowsById.get(row.id) ?? row)
+          ));
+        });
+        if (updatedRows.length > 0) {
+          void queryClient.invalidateQueries({ queryKey: ['prayer_times'] });
+        }
+      })
+      .catch((error: unknown) => {
+        toast.error(
+          `Masjidbox times could not be saved to the portal: ${error instanceof Error ? error.message : String(error)}`,
+          { id: 'masjidbox-prayer-times-sync' },
+        );
+      })
+      .finally(() => {
+        masjidboxSyncInProgress.current = false;
+      });
+  }, [canEdit, isViewingCurrentYear, livePrayerYear, livePrayerYearUpdatedAt, queryClient, selectedYear]);
 
   const visibleData = useMemo(() => {
     if (!data) return data;
@@ -2215,21 +2297,34 @@ const PrayerTimes = () => {
     const updatedRows: PrayerTime[] = [];
     const failedIds: string[] = [];
 
-    for (const [id, payload] of entries) {
-      try {
-        const result = await updatePrayerTime(id, payload);
-        if (result[0]) updatedRows.push(result[0]);
-      } catch {
-        failedIds.push(id);
-      }
+    const batchSize = 8;
+    for (let index = 0; index < entries.length; index += batchSize) {
+      const batch = entries.slice(index, index + batchSize);
+      await Promise.all(batch.map(async ([id, payload]) => {
+        try {
+          const result = await updatePrayerTime(id, payload);
+          if (result[0]) updatedRows.push(result[0]);
+          else failedIds.push(id);
+        } catch {
+          failedIds.push(id);
+        }
+      }));
     }
 
     if (updatedRows.length > 0) {
-      queryClient.setQueryData<PrayerTime[]>(['prayer_times', selectedMonth], (old) => {
-        if (!old) return old;
-        const map = new Map(updatedRows.map((row) => [row.id, row]));
-        return old.map((row) => map.get(row.id) ?? row);
+      const updatedByMonth = new Map<number, Map<string, PrayerTime>>();
+      updatedRows.forEach((row) => {
+        const monthRows = updatedByMonth.get(row.month) ?? new Map<string, PrayerTime>();
+        monthRows.set(row.id, row);
+        updatedByMonth.set(row.month, monthRows);
       });
+      updatedByMonth.forEach((rowsById, month) => {
+        queryClient.setQueryData<PrayerTime[]>(['prayer_times', month], (old) => {
+          if (!old) return old;
+          return old.map((row) => rowsById.get(row.id) ?? row);
+        });
+      });
+      void queryClient.invalidateQueries({ queryKey: ['prayer_times'] });
     }
 
     setPendingPrayerChanges((prev) => {
@@ -2248,14 +2343,14 @@ const PrayerTimes = () => {
     }
 
     if (updatedRows.length > 0) {
-      const uniqueDays = new Set(updatedRows.map((row) => row.day));
+      const uniqueDates = new Set(updatedRows.map((row) => `${row.month}-${row.day}`));
       logPrayerActivity({
         action: 'update',
         entityLabel: 'Prayer times changed (bulk)',
         details: {
-          month: selectedMonth,
-          year: selectedYear,
-          updated_days: uniqueDays.size,
+          months: Array.from(new Set(updatedRows.map((row) => row.month))).sort((a, b) => a - b),
+          display_year: selectedYear,
+          updated_days: uniqueDates.size,
           updated_rows: updatedRows.length,
           failed_rows: failedIds.length,
         },
@@ -2263,6 +2358,88 @@ const PrayerTimes = () => {
     }
 
     setSavingPendingPrayerChanges(false);
+  };
+
+  const previewBulkTimeAdjustment = async () => {
+    const minutes = Number(bulkTimeMinutes);
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) {
+      toast.error('Enter a whole number of minutes between 1 and 1440.');
+      return;
+    }
+
+    setPreviewingBulkTimeAdjustment(true);
+    try {
+      const rows = bulkTimeScope === 'month' ? (data ?? []) : await fetchPrayerTimes();
+      const delta = minutes * bulkTimeDirection;
+      const entries: NonNullable<typeof bulkTimePreview>['entries'] = [];
+      let skipped = 0;
+
+      rows.forEach((row) => {
+        const pending = pendingPrayerChanges[row.id];
+        const currentValue = pending && Object.prototype.hasOwnProperty.call(pending, bulkTimeField)
+          ? pending[bulkTimeField]
+          : row[bulkTimeField];
+        const match = typeof currentValue === 'string'
+          ? currentValue.trim().match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/)
+          : null;
+        if (!match) {
+          skipped++;
+          return;
+        }
+
+        const hour = Number(match[1]);
+        const minute = Number(match[2]);
+        if (hour > 23 || minute > 59) {
+          skipped++;
+          return;
+        }
+
+        const total = ((hour * 60 + minute + delta) % 1440 + 1440) % 1440;
+        entries.push({
+          id: row.id,
+          month: row.month,
+          day: row.day,
+          before: `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`,
+          after: `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`,
+        });
+      });
+
+      if (entries.length === 0) {
+        toast.error('No valid times found for this column in the selected scope.');
+        setBulkTimePreview(null);
+        return;
+      }
+
+      setBulkTimePreview({
+        field: bulkTimeField,
+        delta,
+        scope: bulkTimeScope,
+        entries,
+        skipped,
+      });
+    } catch (error) {
+      toast.error(`Could not load prayer times for preview: ${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      setPreviewingBulkTimeAdjustment(false);
+    }
+  };
+
+  const stageBulkTimeAdjustment = () => {
+    if (!bulkTimePreview) return;
+    setPendingPrayerChanges((previous) => {
+      const next = { ...previous };
+      bulkTimePreview.entries.forEach((entry) => {
+        next[entry.id] = {
+          ...next[entry.id],
+          [bulkTimePreview.field]: entry.after,
+        };
+      });
+      return next;
+    });
+    const adjustmentLabel = `${bulkTimePreview.delta > 0 ? '+' : ''}${bulkTimePreview.delta} min`;
+    toast.success(`Staged ${adjustmentLabel} for ${bulkTimePreview.entries.length} day(s). Save Changes to apply.`);
+    setBulkTimeAdjustmentOpen(false);
+    setBulkTimePreview(null);
   };
 
   const handleJumuahApplied = useCallback((summary: { year: number; months: number[]; totalFridays: number }) => {
@@ -2297,10 +2474,13 @@ const PrayerTimes = () => {
   }, [queryClient]);
 
   const refreshPrayerPageData = useCallback(async () => {
-    await refetch();
-  }, [refetch]);
+    await Promise.all([
+      refetch(),
+      refetchLivePrayerYear(),
+    ]);
+  }, [refetch, refetchLivePrayerYear]);
 
-  const isRefreshingAnyData = isFetching;
+  const isRefreshingAnyData = isFetching || isLivePrayerYearFetching;
 
   const monthHasBSTChange = (m: number) => m === 3 || m === 10;
   const isBstMonth = isBST(selectedYear, selectedMonth, 15);
@@ -2349,6 +2529,22 @@ const PrayerTimes = () => {
                   {hijriLoading && <span className="ml-2 text-[#7c3aed]">· loading Hijri...</span>}
                   {!hijriLoading && hijriCalendar.size > 0 && (
                     <span className="ml-2 text-[#7c3aed]">· {hijriCalendar.size} Hijri dates</span>
+                  )}
+                  {isViewingCurrentYear && livePrayerYear && canEdit && (
+                    <span className="ml-2 font-medium text-[hsl(142_60%_32%)]">
+                      · Masjidbox syncs to portal every 3 sec
+                    </span>
+                  )}
+                  {livePrayerYear && !canEdit && isViewingCurrentYear && (
+                    <span className="ml-2 text-amber-700">· Edit permission required to sync Masjidbox times to the portal</span>
+                  )}
+                  {isLivePrayerYearLoading && (
+                    <span className="ml-2 text-muted-foreground">· Loading Masjidbox times…</span>
+                  )}
+                  {isLivePrayerYearError && (
+                    <span className="ml-2 text-red-600">
+                      · Masjidbox unavailable; showing saved times ({livePrayerYearError instanceof Error ? livePrayerYearError.message : 'unknown error'})
+                    </span>
                   )}
                 </p>
               </div>
@@ -2450,6 +2646,12 @@ const PrayerTimes = () => {
                   <DropdownMenuItem onClick={() => setCsvModal(true)}>
                     <Upload size={14} className="mr-2" /> Import
                   </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => {
+                    setBulkTimePreview(null);
+                    setBulkTimeAdjustmentOpen(true);
+                  }} disabled={!canEdit}>
+                    <SlidersHorizontal size={14} className="mr-2" /> Bulk Adjust Times
+                  </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => setMonthLengthModal(true)} disabled={monthOverridesLoading || monthOverridesSaving}>
                     <SlidersHorizontal size={14} className="mr-2" /> Month Lengths
                   </DropdownMenuItem>
@@ -2481,6 +2683,18 @@ const PrayerTimes = () => {
 
               <Button variant="outline" size="sm" onClick={() => setCsvModal(true)} className="gap-2 hidden sm:inline-flex">
                 <Upload size={14} /> Import
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setBulkTimePreview(null);
+                  setBulkTimeAdjustmentOpen(true);
+                }}
+                disabled={!canEdit}
+                className="gap-2 hidden sm:inline-flex"
+              >
+                <SlidersHorizontal size={14} /> Bulk Adjust
               </Button>
 
               <div className="hidden sm:block">
@@ -2790,6 +3004,124 @@ const PrayerTimes = () => {
         year={selectedYear}
         onImported={handleCsvImported}
       />
+      <Dialog
+        open={bulkTimeAdjustmentOpen}
+        onOpenChange={(open) => {
+          setBulkTimeAdjustmentOpen(open);
+          if (!open) setBulkTimePreview(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Bulk Adjust Prayer Times</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="bulk-time-field">Prayer column</Label>
+                <select
+                  id="bulk-time-field"
+                  value={bulkTimeField}
+                  onChange={(event) => {
+                    setBulkTimeField(event.target.value as keyof PrayerTimeUpdate);
+                    setBulkTimePreview(null);
+                  }}
+                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                >
+                  {BULK_TIME_FIELDS.map(({ key, label }) => (
+                    <option key={key} value={key}>{label}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="bulk-time-scope">Apply to</Label>
+                <select
+                  id="bulk-time-scope"
+                  value={bulkTimeScope}
+                  onChange={(event) => {
+                    setBulkTimeScope(event.target.value as 'month' | 'year' | 'all');
+                    setBulkTimePreview(null);
+                  }}
+                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                >
+                  <option value="month">Selected month ({MONTHS_FULL[selectedMonth - 1]})</option>
+                  <option value="year">Selected year ({selectedYear})</option>
+                  <option value="all">All stored dates</option>
+                </select>
+              </div>
+            </div>
+            <div className="grid grid-cols-[1fr_120px] gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="bulk-time-minutes">Minutes</Label>
+                <Input
+                  id="bulk-time-minutes"
+                  type="number"
+                  min="1"
+                  max="1440"
+                  step="1"
+                  value={bulkTimeMinutes}
+                  onChange={(event) => {
+                    setBulkTimeMinutes(event.target.value);
+                    setBulkTimePreview(null);
+                  }}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="bulk-time-direction">Adjustment</Label>
+                <select
+                  id="bulk-time-direction"
+                  value={bulkTimeDirection}
+                  onChange={(event) => {
+                    setBulkTimeDirection(Number(event.target.value) as 1 | -1);
+                    setBulkTimePreview(null);
+                  }}
+                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                >
+                  <option value={1}>Add (+)</option>
+                  <option value={-1}>Subtract (−)</option>
+                </select>
+              </div>
+            </div>
+            {bulkTimeScope !== 'month' && (
+              <p className="text-xs text-muted-foreground rounded-md bg-muted/50 p-2.5">
+                Prayer times are stored as a recurring 12-month schedule without separate year records. “Selected year” and “All stored dates” therefore both apply to the full stored schedule.
+              </p>
+            )}
+            {bulkTimePreview && (
+              <div className="rounded-md border p-3 space-y-2">
+                <p className="text-sm font-medium">
+                  Preview: {bulkTimePreview.entries.length} day(s) will change
+                  {bulkTimePreview.skipped > 0 && ` · ${bulkTimePreview.skipped} blank or invalid times skipped`}
+                </p>
+                <ul className="space-y-1 text-sm text-muted-foreground">
+                  {bulkTimePreview.entries.slice(0, 4).map((entry) => (
+                    <li key={entry.id} className="flex justify-between gap-3">
+                      <span>{MONTHS_SHORT[entry.month - 1]} {entry.day}</span>
+                      <span className="font-mono">{entry.before} → {entry.after}</span>
+                    </li>
+                  ))}
+                  {bulkTimePreview.entries.length > 4 && (
+                    <li>and {bulkTimePreview.entries.length - 4} more…</li>
+                  )}
+                </ul>
+              </div>
+            )}
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setBulkTimeAdjustmentOpen(false)}>Cancel</Button>
+            {bulkTimePreview ? (
+              <Button onClick={stageBulkTimeAdjustment} disabled={!canEdit}>
+                Add to pending changes
+              </Button>
+            ) : (
+              <Button onClick={previewBulkTimeAdjustment} disabled={!canEdit || isLoading || previewingBulkTimeAdjustment}>
+                {previewingBulkTimeAdjustment && <Loader2 size={14} className="mr-2 animate-spin" />}
+                {previewingBulkTimeAdjustment ? 'Loading preview...' : 'Preview adjustment'}
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

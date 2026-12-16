@@ -429,6 +429,13 @@ export interface MasjidboxPrayerTimesToday {
   jumuahTimes: MasjidboxPrayerTimeValue[];
 }
 
+export interface MasjidboxPrayerTimesYear {
+  data: {
+    date: string;
+    prayers: Record<string, MasjidboxPrayerTimeValue>;
+  }[];
+}
+
 export async function fetchMasjidboxPrayerTimesToday(): Promise<MasjidboxPrayerTimesToday> {
   const { data, error } = await invokeExternalFunction<MasjidboxPrayerTimesToday>(
     'masjidbox-prayer-times',
@@ -437,6 +444,72 @@ export async function fetchMasjidboxPrayerTimesToday(): Promise<MasjidboxPrayerT
   if (error) throw new Error(`Failed to fetch live Masjidbox prayer times: ${error}`);
   if (!data) throw new Error('Masjidbox returned no prayer times.');
   return data;
+}
+
+export async function fetchMasjidboxPrayerTimesYear(year: number): Promise<MasjidboxPrayerTimesYear> {
+  const { data, error } = await invokeExternalFunction<MasjidboxPrayerTimesYear>(
+    'masjidbox-prayer-times',
+    { period: 'year', year },
+  );
+  if (error) throw new Error(`Failed to fetch Masjidbox prayer times for ${year}: ${error}`);
+  if (!data || !Array.isArray(data.data)) throw new Error(`Masjidbox returned no prayer times for ${year}.`);
+  return data;
+}
+
+export async function syncMasjidboxPrayerTimesYear(
+  year: number,
+  schedule: MasjidboxPrayerTimesYear,
+): Promise<PrayerTime[]> {
+  const rows = await fetchPrayerTimes();
+  const timesByDate = new Map(schedule.data.map((entry) => [entry.date, entry.prayers]));
+  const updates: { row: PrayerTime; fields: PrayerTimeUpdate }[] = [];
+
+  for (const row of rows) {
+    const date = `${year}-${String(row.month).padStart(2, '0')}-${String(row.day).padStart(2, '0')}`;
+    const prayers = timesByDate.get(date);
+    if (!prayers) continue;
+
+    const zuhr = prayers.zuhr ?? prayers.dhuhr;
+    const fields: PrayerTimeUpdate = {
+      fajr: prayers.fajr?.athan ?? row.fajr,
+      fajr_jamat: prayers.fajr?.iqamah ?? row.fajr_jamat,
+      sunrise: prayers.sunrise?.athan ?? row.sunrise,
+      zuhr: zuhr?.athan ?? row.zuhr,
+      zuhr_jamat: zuhr?.iqamah ?? row.zuhr_jamat,
+      asr: prayers.asr?.athan ?? row.asr,
+      asr_jamat: prayers.asr?.iqamah ?? row.asr_jamat,
+      maghrib: prayers.maghrib?.athan ?? row.maghrib,
+      maghrib_jamat: prayers.maghrib?.iqamah ?? row.maghrib_jamat,
+      isha: prayers.isha?.athan ?? row.isha,
+      isha_jamat: prayers.isha?.iqamah ?? row.isha_jamat,
+    };
+    const changed = Object.entries(fields).some(([field, value]) => (
+      row[field as keyof PrayerTime] !== value
+    ));
+    if (changed) updates.push({ row, fields });
+  }
+
+  const updatedRows: PrayerTime[] = [];
+  const failedDates: string[] = [];
+  const batchSize = 8;
+  for (let index = 0; index < updates.length; index += batchSize) {
+    const batch = updates.slice(index, index + batchSize);
+    await Promise.all(batch.map(async ({ row, fields }) => {
+      try {
+        const result = await updatePrayerTime(row.id, fields);
+        if (result[0]) updatedRows.push(result[0]);
+        else failedDates.push(`${row.month}/${row.day}`);
+      } catch {
+        failedDates.push(`${row.month}/${row.day}`);
+      }
+    }));
+  }
+
+  if (failedDates.length > 0) {
+    throw new Error(`Masjidbox times failed to sync for ${failedDates.length} day(s).`);
+  }
+
+  return updatedRows;
 }
 
 export async function fetchPrayerTimes(month?: number): Promise<PrayerTime[]> {

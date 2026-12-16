@@ -881,7 +881,7 @@ const Dashboard = () => {
               <div className="flex-1 h-px bg-[hsl(140_20%_88%)]" />
             </div>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
-              <StatCard icon={CalendarDays} label="Prayer Days" value={prayerTimes.length} sub={`${MONTHS_FULL[now.getMonth()]} ${now.getFullYear()}`} to="/prayer-times" />
+              <StatCard icon={CalendarDays} label="Prayer Days" value={yearPrayerTimes.length} sub={`${MONTHS_FULL[now.getMonth()]} ${now.getFullYear()}`} to="/prayer-times" />
               <StatCard icon={BookOpen} label="Active Adhkar" value={activeAdhkar.length} sub={`${groups.length} groups`} to="/adhkar" />
               <StatCard icon={Bell} label="Live Announcements" value={activeAnnouncements.length} sub={`${announcements.length} total`} to="/announcements" />
               <StatCard icon={Star} label="Adhkar Groups" value={groups.length} sub={`${adhkar.length} entries`} to="/adhkar" />
